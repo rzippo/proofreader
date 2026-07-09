@@ -39,13 +39,13 @@ These run in fresh, isolated contexts. The main conversation dispatches them and
 
 ### Why subagents?
 
-The defender, arbiter, and counterexample-hunter are subagents (not inline skills) for one reason: **structural independence**. The original paper-evaluation pipeline got independence for free by making each role a separate API call; the plugin recreates that property via fresh-context subagents.
+The defender, arbiter, and counterexample-hunter are subagents (not inline skills) for one reason: **structural independence**. The original paper-evaluation pipeline got independence for free by making each role a separate API call; Proofreader recreates that property via fresh-context subagents.
 
 - The **defender** has an asymmetric incentive to defend. If it knew the arbiter would later rebut it in the same context, it would soften its case. Fresh context preserves the asymmetric incentive.
 - The **arbiter** brings genuine independent judgment because it never produced the audit *or* the defense — it reads both as documents.
 - The **counterexample hunt** is long, iterative, and Python-heavy. Isolating it keeps the noise out of the main conversation.
 
-If your tool doesn't support subagents (Codex/Gemini in some configurations), the orchestrators degrade gracefully and mark the report `independence: degraded`.
+opencode supports subagents natively, so the orchestrators use the canonical fresh-context chain. If you adapt this pack to a tool without subagents (Codex/Gemini in some configurations), the orchestrators degrade gracefully and mark the report `independence: degraded`.
 
 Every skill has a **`mode`** knob:
 
@@ -56,32 +56,63 @@ You set the mode by including `mode: adversarial` (or `mode: rigorous`) in your 
 
 ## Installation
 
-### Claude Code (recommended)
+This repo is an [opencode](https://opencode.ai) skill/agent/command pack. OpenCode has no installable-plugin marketplace for markdown assets; instead it **discovers** skills, agents, and commands from fixed directories. This repo is already laid out under `.opencode/` so a clone *is* the config directory — point opencode at it and you're done. There is no manifest to register and no install step; edits to the Markdown are picked up on the next session start (no reinstall).
 
-This repo is a Claude Code plugin. It is not yet published to a public marketplace, so installation is from a local clone. Claude Code requires two steps: register the clone as a local marketplace, then install the plugin from it.
+### Option A — `OPENCODE_CONFIG_DIR` from a clone (recommended)
+
+The closest analog to a plugin install: set one environment variable pointing at the clone's `.opencode/` and every opencode session started with that env var sees the skills, agents, and commands.
 
 ```bash
 git clone https://github.com/binarybison/proofreader.git ~/proofreader
-# Then from inside any Claude Code project:
-/plugin marketplace add ~/proofreader
-/plugin install proofreader@binarybison
+export OPENCODE_CONFIG_DIR=~/proofreader/.opencode
+opencode
 ```
 
-The marketplace name (`binarybison`) comes from `.claude-plugin/marketplace.json` in this repo; the plugin name (`proofreader`) comes from `.claude-plugin/plugin.json`. Re-pull the clone (`git pull` in `~/proofreader`) to update — Claude Code re-reads the plugin from disk, so no reinstall is needed for edits to skill/agent/command Markdown.
+Re-pull (`git pull` in `~/proofreader`) to update. Because opencode re-reads skills/agents/commands from disk at session start, edits take effect on the next session with no reinstall. The variable only needs to be set in the shell(s) where you want the pack active; unset it to drop the pack.
 
-After install, skills auto-load on relevant prompts; subagents are dispatchable by the orchestrators or by name; `/proofread` and `/stress-test-defense` are available as slash commands.
+### Option B — per-project via symlink
 
-### Codex CLI, Gemini CLI, or any other LLM tool
+If you prefer opt-in per project, symlink the subdirectories from the clone into your project's `.opencode/`:
 
-The skill, agent, and command files are all plain Markdown with YAML frontmatter. To use one in another tool:
+```bash
+git clone https://github.com/binarybison/proofreader.git ~/proofreader
+mkdir -p .opencode
+ln -s ~/proofreader/.opencode/skills  .opencode/skills
+ln -s ~/proofreader/.opencode/agents  .opencode/agents
+ln -s ~/proofreader/.opencode/commands .opencode/commands
+```
 
-1. Open the relevant file: `skills/<name>/SKILL.md`, `agents/<name>.md`, or `commands/<name>.md`.
+Each project that symlinks the pack gets `/proofread`, the `@find-counterexample` / `@defend-finding` / `@arbitrate-finding` / `@verify-restatement` subagents, and the five auto-loading skills. Projects without the symlinks are unaffected.
+
+### Option C — global install
+
+Copy (or symlink) the three subdirectories into your global opencode config so every project gets the pack:
+
+```bash
+git clone https://github.com/binarybison/proofreader.git ~/proofreader
+mkdir -p ~/.config/opencode
+ln -s ~/proofreader/.opencode/skills  ~/.config/opencode/skills
+ln -s ~/proofreader/.opencode/agents  ~/.config/opencode/agents
+ln -s ~/proofreader/.opencode/commands ~/.config/opencode/commands
+```
+
+### After install
+
+- **Skills** auto-load via opencode's native `skill` tool when the model judges them relevant (e.g. an "audit the proof of Theorem 3" prompt loads `audit-proof`).
+- **Subagents** are dispatchable by the `/proofread` and `/stress-test-defense` orchestrators via the Task tool, or invoked directly by `@mention` (e.g. `@find-counterexample try to break Theorem 3 of @papers/my-draft.pdf`).
+- **Slash commands** `/proofread`, `/stress-test-defense`, and `/diff-proofread` are available in the TUI.
+
+### Other LLM tools (Codex CLI, Gemini CLI, etc.)
+
+The skill, agent, and command files are all plain Markdown with YAML frontmatter, so the bodies are portable. To use one in another tool:
+
+1. Open the relevant file: `.opencode/skills/<name>/SKILL.md`, `.opencode/agents/<name>.md`, or `.opencode/commands/<name>.md`.
 2. Copy the body (everything after the `---` frontmatter block) into your tool as a system or user prompt.
 3. Append your inputs (paper text, audit, etc.) where the body indicates.
 
 For tools that support custom prompts as files (Codex `--prompt-file`, Gemini `@file`), reference the file directly — the YAML frontmatter is benign and most tools ignore it.
 
-**Subagent independence in tools without subagents**: the defender / arbiter / counterexample-hunter rely on running in *separate, fresh contexts* — that's how the plugin matches the original paper-evaluation pipeline's quality on adversarial review. If your tool doesn't have a subagent primitive, the canonical workaround is to **open separate conversations** for `defend-finding` and `arbitrate-finding`, paste the agent body into each, and run them sequentially. Running them inline in one chat works as a fallback but is structurally weaker — mark such results `independence: degraded` in your writeup.
+**Subagent independence in tools without subagents**: opencode supports subagents natively, so under opencode the canonical fresh-context defender/arbiter/counterexample chain is used as-is. If you are adapting this pack to a tool without a subagent primitive, the workaround is to **open separate conversations** for `defend-finding` and `arbitrate-finding`, paste the agent body into each, and run them sequentially. Running them inline in one chat works as a fallback but is structurally weaker — mark such results `independence: degraded` in your writeup.
 
 The `find-counterexample` agent assumes the tool can execute Python. Most CLI coding tools support this; for tools that don't, the agent produces a Python script you can run yourself.
 
@@ -253,7 +284,7 @@ For a paper with several theorems you want audited independently:
 >   adversarial mode. Run them in parallel where possible.
 ```
 
-Each audit runs inline in the main conversation (so you can follow along), but Claude Code dispatches independent calls concurrently where the tool allows.
+Each audit runs inline in the main conversation (so you can follow along), but opencode dispatches independent Task tool calls concurrently where the model allows.
 
 ### Pattern 9 — Harshest-plausible self-review
 
@@ -307,7 +338,7 @@ Proofreader accepts `.tex` source as a first-class input format, alongside PDF. 
 
 ## Provenance
 
-Proofreader is described in *Proofreader: Informally Auditing Formal Proofs with LLMs* ([Ward, 2026](https://my.vanderbilt.edu/bryancward/projects/proofreader/)). The plugin's flaw-pattern library is empirically grounded — it was distilled from a retrospective screening pass over a corpus of real-time systems papers, in which a precursor pipeline acted as a mechanical first-pass reviewer to surface candidate flaws for human follow-up. Proofreader is the author-facing evolution of that work: rather than screening published papers retrospectively, it is meant to be run by authors on their own drafts (or their own prior work), before a reviewer or later reader has the chance to find the same issues. The skills in this plugin produce human-readable Markdown instead of pipeline-bound JSON, split the inventory and per-result audit into separately invocable skills, and run the defender and arbiter stages as fresh-context subagents — the same structural independence the precursor pipeline obtained by making each role a separate API call.
+Proofreader is described in *Proofreader: Informally Auditing Formal Proofs with LLMs* ([Ward, 2026](https://my.vanderbilt.edu/bryancward/projects/proofreader/)). The pack's flaw-pattern library is empirically grounded — it was distilled from a retrospective screening pass over a corpus of real-time systems papers, in which a precursor pipeline acted as a mechanical first-pass reviewer to surface candidate flaws for human follow-up. Proofreader is the author-facing evolution of that work: rather than screening published papers retrospectively, it is meant to be run by authors on their own drafts (or their own prior work), before a reviewer or later reader has the chance to find the same issues. The skills in this pack produce human-readable Markdown instead of pipeline-bound JSON, split the inventory and per-result audit into separately invocable skills, and run the defender and arbiter stages as fresh-context subagents — the same structural independence the precursor pipeline obtained by making each role a separate API call.
 
 ## How to cite
 

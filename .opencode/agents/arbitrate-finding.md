@@ -1,8 +1,15 @@
 ---
-name: arbitrate-finding
 description: Independent adjudicator for an audit-vs-defense dispute over a formal result. Spawn as a fresh subagent after both `audit-proof` and `defend-finding` have produced their outputs. The agent has no stake in either side, reads the paper independently, and renders a true/false-positive verdict with a flaw taxonomy. Returns a structured Markdown report.
-model: inherit
-tools: ["Read", "Grep", "Glob"]
+mode: subagent
+permission:
+  read: allow
+  glob: allow
+  grep: allow
+  list: deny
+  edit: deny
+  bash: deny
+  webfetch: deny
+  task: deny
 ---
 
 # Agent: Arbitrate Finding

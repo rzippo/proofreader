@@ -1,8 +1,15 @@
 ---
-name: find-counterexample
 description: Agentic counterexample hunt for a formal result flagged as potentially flawed. Spawn this as a fresh subagent so the iterative Python script-writing, candidate-testing, and debugging output stays out of the main conversation. Returns a structured Markdown report. Use when the orchestrator (or user) needs to try to break a specific theorem/lemma — e.g. after `audit-proof` produces a `likely_flawed` verdict, or when the user explicitly asks to "find a counterexample to Lemma 4" / "try to break Theorem 3".
-model: inherit
-tools: ["Read", "Write", "Edit", "Bash", "Glob", "Grep"]
+mode: subagent
+permission:
+  read: allow
+  glob: allow
+  grep: allow
+  edit: allow
+  bash: allow
+  list: deny
+  webfetch: deny
+  task: deny
 ---
 
 # Agent: Find Counterexample

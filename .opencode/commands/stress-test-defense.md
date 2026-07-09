@@ -1,6 +1,5 @@
 ---
-description: Dispatches a fresh defender subagent and a fresh arbiter subagent to stress-test an audit finding. Each runs in isolated context for genuine independence — defender doesn't know about the arbiter, arbiter wasn't involved in producing the defense.
-argument-hint: <result-label> [mode=rigorous|adversarial]
+description: Dispatches a fresh defender subagent and a fresh arbiter subagent to stress-test an audit finding. Each runs in isolated context for genuine independence — defender doesn't know about the arbiter, arbiter wasn't involved in producing the defense. Usage: /stress-test-defense <result-label> [mode=rigorous|adversarial].
 ---
 
 # /stress-test-defense
@@ -34,7 +33,7 @@ If anything required is missing, ask the user once, then proceed.
 
 ### 2. Dispatch the defender
 
-Use the Agent tool to spawn the `defend-finding` subagent. Pass it:
+Use the Task tool to spawn the `defend-finding` subagent. Pass it:
 - The full paper text (or path).
 - The audit (verbatim).
 - The counterexample report if available.
@@ -44,14 +43,14 @@ Wait for the defense Markdown to return.
 
 ### 3. Dispatch the arbiter
 
-Use the Agent tool to spawn the `arbitrate-finding` subagent. Pass it:
+Use the Task tool to spawn the `arbitrate-finding` subagent. Pass it:
 - The full paper text (or path).
 - The audit (verbatim).
 - The defense (verbatim, just returned from step 2).
 - The counterexample report if available.
 - The mode.
 
-The arbiter must be a **separate** Agent invocation — do not nest it inside the defender, do not give it the defender's reasoning trace. It should read the defense as a document, not as a continuation of a thought.
+The arbiter must be a **separate** Task tool invocation — do not nest it inside the defender, do not give it the defender's reasoning trace. It should read the defense as a document, not as a continuation of a thought.
 
 Wait for the arbiter Markdown to return.
 
@@ -90,9 +89,9 @@ Keep the full defender and arbiter outputs included verbatim — the user wants 
 
 ## Tool fallback
 
-If the running tool does not expose the Agent / Task tool (e.g., a tool without subagent support):
+opencode exposes subagents natively via the Task tool, so the canonical chain below is the default path. If you are adapting this command to a tool without subagent support:
 
 1. Inform the user that running defender + arbiter in the same context loses the independence property.
 2. Offer two options:
-   - **Option A (recommended)**: open two fresh conversations in the tool, paste [agents/defend-finding.md](agents/defend-finding.md) into one and [agents/arbitrate-finding.md](agents/arbitrate-finding.md) into the other, run them sequentially.
+   - **Option A (recommended)**: open two fresh conversations in the tool, paste [`defend-finding`](../agents/defend-finding.md) into one and [`arbitrate-finding`](../agents/arbitrate-finding.md) into the other, run them sequentially.
    - **Option B**: degrade gracefully — run both agent prompts inline in the current conversation, but mark the output as `independence: degraded` so the user knows the verdict is less reliable than the canonical chain.

@@ -1,6 +1,5 @@
 ---
-description: Compare Proofreader audit outcomes between two versions of a paper. Shows what was fixed, what regressed, what's new, and what's unchanged -- useful for revision rounds, before/after responding to reviewers, or tracking convergence across drafts.
-argument-hint: <old-paper.pdf-or-tex> <new-paper.pdf-or-tex> [mode=rigorous|adversarial] [domain=<pack>]
+description: Compare Proofreader audit outcomes between two versions of a paper. Shows what was fixed, what regressed, what's new, and what's unchanged -- useful for revision rounds, before/after responding to reviewers, or tracking convergence across drafts. Usage: /diff-proofread <old-paper.pdf-or-tex> <new-paper.pdf-or-tex> [mode=rigorous|adversarial] [domain=<pack>].
 ---
 
 # /diff-proofread

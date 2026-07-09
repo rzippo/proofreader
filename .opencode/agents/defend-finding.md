@@ -1,8 +1,15 @@
 ---
-name: defend-finding
 description: Author-perspective defense of a paper against a proof-audit finding. Spawn as a fresh subagent so the defense is built independently of the eventual arbiter — and so the defender has no incentive to soften its arguments in anticipation of being rebutted. Returns a structured Markdown defense. Use immediately before `arbitrate-finding` whenever an audit (and optional counterexample) needs adversarial review.
-model: inherit
-tools: ["Read", "Grep", "Glob", "WebFetch"]
+mode: subagent
+permission:
+  read: allow
+  glob: allow
+  grep: allow
+  webfetch: allow
+  list: deny
+  edit: deny
+  bash: deny
+  task: deny
 ---
 
 # Agent: Defend Finding

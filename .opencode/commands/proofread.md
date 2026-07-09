@@ -1,6 +1,5 @@
 ---
-description: End-to-end Proofreader pass on a paper. Evaluates, audits flagged proofs (one per result), hunts counterexamples in fresh subagents, stress-tests findings via fresh defender + arbiter subagents, and writes the results into a structured report directory.
-argument-hint: <paper.pdf> [mode=rigorous|adversarial] [format=markdown|latex] [out=<dir>]
+description: End-to-end Proofreader pass on a paper. Evaluates, audits flagged proofs (one per result), hunts counterexamples in fresh subagents, stress-tests findings via fresh defender + arbiter subagents, and writes the results into a structured report directory. Usage: /proofread <paper.pdf> [mode=rigorous|adversarial] [format=markdown|latex] [out=<dir>].
 ---
 
 # /proofread
@@ -90,11 +89,11 @@ After all audits, identify:
 
 ### Stage 3: find-counterexample (subagent, per CX candidate)
 
-For each CX candidate, dispatch the `find-counterexample` agent via the Agent tool. **Each is a separate subagent invocation** — independent investigations, independent contexts.
+For each CX candidate, dispatch the `find-counterexample` subagent via the Task tool. **Each is a separate Task tool invocation** — independent investigations, independent contexts. (The user may also invoke `@find-counterexample` directly in the TUI.)
 
 Pass `output_dir: proofreader-report/counterexamples/` in the dispatcher prompt so the subagent's verification scripts are written there (rather than the working directory). The script convention becomes `proofreader-report/counterexamples/<label>-<attack-surface>.py`.
 
-If multiple CX candidates exist and they're truly independent, dispatch them in parallel (one Agent tool call per candidate in the same message). If there's only one, dispatch it alone.
+If multiple CX candidates exist and they're truly independent, dispatch them in parallel (one Task tool call per candidate in the same message). If there's only one, dispatch it alone.
 
 Each subagent returns a Markdown counterexample report. Write the returned Markdown to `proofreader-report/counterexamples/<label>.md` and keep a copy in the conversation context for downstream stages.
 
@@ -118,7 +117,7 @@ For **every** flagged result (`uncertain` / `likely_flawed` / `flawed`) — whet
 1. Dispatch the `defend-finding` subagent with: full paper text, audit, counterexample (if any), mode. When the defense Markdown returns, write it to `proofreader-report/defenses/<label>.md`.
 2. **After** the defender returns, dispatch the `arbitrate-finding` subagent with: full paper text, audit, defense, counterexample (if any), mode. When the arbiter Markdown returns, write it to `proofreader-report/arbiters/<label>.md`.
 
-The arbiter must be a separate Agent call — do NOT pass the defender's intermediate context, only its final Markdown output.
+The arbiter must be a separate Task tool call — do NOT pass the defender's intermediate context, only its final Markdown output.
 
 If multiple stress-tests are independent, defenders for different results can run in parallel; arbiters must wait for their respective defenders first.
 

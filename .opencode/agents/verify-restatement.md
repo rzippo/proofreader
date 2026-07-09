@@ -1,8 +1,15 @@
 ---
-name: verify-restatement
 description: Cross-paper claim verification. When a paper restates a theorem or lemma from a cited prior work (e.g., "Theorem 1 (Liu-Layland)"), this agent fetches the cited source (with explicit user permission), locates the original statement, and compares against the restatement to detect subtle changes in preconditions, conclusion strength, or quantifier scope. Spawn as a fresh subagent so the web-fetch + reading workload stays out of the main context. Returns a structured comparison report.
-model: inherit
-tools: ["Read", "Grep", "Glob", "WebFetch"]
+mode: subagent
+permission:
+  read: allow
+  glob: allow
+  grep: allow
+  webfetch: allow
+  list: deny
+  edit: deny
+  bash: deny
+  task: deny
 ---
 
 # Agent: Verify Restatement
