@@ -8,34 +8,36 @@ An agentic LLM tool for pre-submission self-review of formal proof-based papers.
 
 ## What it does
 
-Three **inline skills** (run in the main conversation), four **subagents** (fresh isolated context), and three **slash-command orchestrators**.
+Proofreader is usable as both a Claude Code plugin and a Codex plugin. The original Claude files remain in place; Codex uses `.codex-plugin/plugin.json` plus discoverable skills under `skills/`.
 
-### Inline skills
+### Core skills
 
 | Skill | What it does |
 |---|---|
+| `prepare-paper-context` | Normalizes a PDF, LaTeX source file, LaTeX project, or extracted text into a structured context for downstream stages. |
 | `evaluate-paper` | First-pass read: quality scores, flags, complete inventory of theorems/lemmas with per-result verdicts. One call per paper. |
 | `audit-proof` | Deep audit of one theorem or lemma. Lists issues by severity. The orchestrator calls this **once per flagged result** (mirroring the original pipeline). |
+| `annotate-latex` | Injects `% PROOFREADER` comment-only annotations into LaTeX source next to affected proof text. |
 | `writeup-finding` | Produces a clean LaTeX or Markdown brief of a finding — share with coauthors or keep as a record. |
 
-### Subagents
+### Fresh-context roles
 
-These run in fresh, isolated contexts. The main conversation dispatches them and receives a single report back. The structural independence matters for correctness (see [Why subagents?](#why-subagents) below).
+These should run in fresh, isolated contexts when the host supports it. The main conversation dispatches them and receives a single report back. The structural independence matters for correctness (see [Why subagents?](#why-subagents) below). In Codex, each role is also exposed as a skill so it can be invoked by name or by the workflow skills.
 
-| Agent | What it does |
+| Role skill | What it does |
 |---|---|
 | `find-counterexample` | Adversarial CX hunt for a flagged result. Writes and runs Python to verify. Isolated context keeps the noisy iteration out of the main conversation. |
 | `defend-finding` | Mounts the strongest legitimate defense of the paper against an audit finding. Fresh context means the defender has no idea about the eventual arbiter — and no incentive to soften its case in anticipation. May fetch cited references with explicit user permission. |
 | `arbitrate-finding` | Impartial adjudicator. Reads paper + audit + defense (+ optional counterexample) with **fresh eyes** and renders a true/false-positive verdict with a flaw taxonomy. |
 | `verify-restatement` | When the paper restates a theorem from a cited source (`Theorem 1 (Liu-Layland)`), fetches the original (with permission) and compares — detects precondition drift, conclusion strengthening, quantifier-scope changes that propagate through the paper's downstream proofs. |
 
-### Slash commands
+### Workflow entry points
 
 | Command | What it does |
 |---|---|
-| `/proofread <paper.pdf>` | Full pipeline: `evaluate-paper` → `audit-proof` (per flagged result) → `find-counterexample` (per likely-flawed audit, in subagents) → `defend-finding` + `arbitrate-finding` (in subagents) → `writeup-finding`. Single Markdown report at the end. |
-| `/stress-test-defense <result>` | Dispatches the defender subagent, then the arbiter subagent, then synthesizes their outputs. Use when you want to gut-check whether an audit finding is real. |
-| `/diff-proofread <old> <new>` | Compares two versions of a draft and reports what was fixed, what regressed, what's new, and what's unchanged. Use it across revision rounds to confirm fixes took and to catch regressions early. |
+| Claude: `/proofread <paper.pdf>`<br>Codex: `Use proofread on <paper.pdf>` | Full pipeline: `evaluate-paper` → `audit-proof` (per flagged result) → `find-counterexample` (per likely-flawed audit, in fresh context when available) → `defend-finding` + `arbitrate-finding` (fresh contexts when available) → `writeup-finding`. Single Markdown report at the end. |
+| Claude: `/stress-test-defense <result>`<br>Codex: `Use stress-test-defense on <result>` | Dispatches the defender role, then the arbiter role, then synthesizes their outputs. Use when you want to gut-check whether an audit finding is real. |
+| Claude: `/diff-proofread <old> <new>`<br>Codex: `Use diff-proofread on <old> and <new>` | Compares two versions of a draft and reports what was fixed, what regressed, what's new, and what's unchanged. Use it across revision rounds to confirm fixes took and to catch regressions early. |
 
 ### Why subagents?
 
@@ -56,7 +58,7 @@ You set the mode by including `mode: adversarial` (or `mode: rigorous`) in your 
 
 ## Installation
 
-### Claude Code (recommended)
+### Claude Code
 
 This repo is a Claude Code plugin. It is not yet published to a public marketplace, so installation is from a local clone. Claude Code requires two steps: register the clone as a local marketplace, then install the plugin from it.
 
@@ -71,7 +73,71 @@ The marketplace name (`binarybison`) comes from `.claude-plugin/marketplace.json
 
 After install, skills auto-load on relevant prompts; subagents are dispatchable by the orchestrators or by name; `/proofread` and `/stress-test-defense` are available as slash commands.
 
-### Codex CLI, Gemini CLI, or any other LLM tool
+### Codex
+
+This repo is also a Codex plugin. The Codex manifest is
+`.codex-plugin/plugin.json`, and Codex discovers the plugin skills from
+`skills/`.
+
+For a local Codex install, place the clone where your Codex local marketplace
+points. With the default personal marketplace convention, that is:
+
+```bash
+git clone https://github.com/binarybison/proofreader.git ~/plugins/proofreader
+```
+
+On Windows PowerShell:
+
+```powershell
+git clone https://github.com/binarybison/proofreader.git "$env:USERPROFILE\plugins\proofreader"
+```
+
+Then make sure your personal marketplace file (`~/.agents/plugins/marketplace.json`,
+or `%USERPROFILE%\.agents\plugins\marketplace.json` on Windows) contains a
+`plugins[]` entry like this:
+
+```json
+{
+  "name": "proofreader",
+  "source": {
+    "source": "local",
+    "path": "./plugins/proofreader"
+  },
+  "policy": {
+    "installation": "AVAILABLE",
+    "authentication": "ON_INSTALL"
+  },
+  "category": "Research"
+}
+```
+
+If your marketplace is named `personal`, install or refresh the plugin with:
+
+```bash
+codex plugin add proofreader@personal
+```
+
+If your marketplace has a different top-level `name`, substitute that name.
+Start a new Codex thread after installing or reinstalling so the available
+skills refresh.
+
+Codex does not use Claude's slash-command syntax. Use natural-language skill
+invocations instead:
+
+```text
+Use proofread on papers/my-draft.tex mode=adversarial out=proofreader-report-v1
+Use audit-proof on the proof of Lemma 4 below.
+Use find-counterexample on Theorem 3 with this statement and proof.
+Use stress-test-defense on Theorem 3 mode=adversarial.
+Use diff-proofread on proofreader-report-v1 and proofreader-report-v2.
+```
+
+The workflow skills read the original command/agent prompt files and adapt
+Claude-specific tool names to Codex tools. If the current Codex host does not
+support fresh subagents, the workflow continues inline and marks the report
+`independence: degraded`.
+
+### Manual use in other LLM tools
 
 The skill, agent, and command files are all plain Markdown with YAML frontmatter. To use one in another tool:
 
@@ -79,7 +145,7 @@ The skill, agent, and command files are all plain Markdown with YAML frontmatter
 2. Copy the body (everything after the `---` frontmatter block) into your tool as a system or user prompt.
 3. Append your inputs (paper text, audit, etc.) where the body indicates.
 
-For tools that support custom prompts as files (Codex `--prompt-file`, Gemini `@file`), reference the file directly — the YAML frontmatter is benign and most tools ignore it.
+For tools that support custom prompts as files, reference the file directly — the YAML frontmatter is benign and most tools ignore it.
 
 **Subagent independence in tools without subagents**: the defender / arbiter / counterexample-hunter rely on running in *separate, fresh contexts* — that's how the plugin matches the original paper-evaluation pipeline's quality on adversarial review. If your tool doesn't have a subagent primitive, the canonical workaround is to **open separate conversations** for `defend-finding` and `arbitrate-finding`, paste the agent body into each, and run them sequentially. Running them inline in one chat works as a fallback but is structurally weaker — mark such results `independence: degraded` in your writeup.
 
@@ -90,10 +156,19 @@ The `find-counterexample` agent assumes the tool can execute Python. Most CLI co
 The fastest path, end-to-end:
 
 ```text
+Claude Code:
 > /proofread papers/my-rtss-submission.pdf
+
+Codex:
+> Use proofread on papers/my-rtss-submission.pdf
 ```
 
 But every skill, agent, and command is independently invokable. The two workflows below show the typical end-to-end stories; the patterns after them cover narrower one-off uses.
+
+In the examples below, Claude users can keep the `/proofread`,
+`/stress-test-defense`, and `/diff-proofread` forms. Codex users should say
+`Use proofread on ...`, `Use stress-test-defense on ...`, and
+`Use diff-proofread on ...`.
 
 ## Workflows
 
@@ -303,7 +378,7 @@ Proofreader's flaw-pattern coverage is extensible via [`domain-packs/`](domain-p
 
 ## LaTeX support
 
-Proofreader accepts `.tex` source as a first-class input format, alongside PDF. The `prepare-paper-context` skill normalizes either form into a clean representation; `annotate-latex` injects audit findings as in-place `\todo{}` or `% PROOFREADER` comments in your source so you can address them in your normal editor workflow. See those skills' SKILL.md files for details.
+Proofreader accepts `.tex` source as a first-class input format, alongside PDF. The `prepare-paper-context` skill normalizes either form into a clean representation; `annotate-latex` injects audit findings as in-place `% PROOFREADER` comments in your source so you can address them in your normal editor workflow. The comments do not affect the rendered PDF. See those skills' SKILL.md files for details.
 
 ## Provenance
 
