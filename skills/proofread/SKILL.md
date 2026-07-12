@@ -16,7 +16,9 @@ called `$ARGUMENTS`.
 ## Codex adaptation
 
 - There is no required slash command syntax in Codex. Accept requests like
-  "Use proofread on papers/my-draft.tex mode=adversarial out=proofreader-report-v1".
+  "Use proofread on papers/my-draft.tex mode=adversarial". If the user does
+  not pass `out=`, the upstream command creates a timestamped run directory
+  under `proofreader-reports/`.
 - Use the existing Codex skills `prepare-paper-context`, `evaluate-paper`,
   `audit-proof`, `find-counterexample`, `defend-finding`, `arbitrate-finding`,
   and `writeup-finding` as the pipeline stages.
@@ -26,13 +28,14 @@ called `$ARGUMENTS`.
   `independence: degraded`.
 - Use Codex filesystem and shell tools for report directory creation, Python
   verification scripts, and file writes. Preserve the upstream report layout.
-- If the report directory already exists, ask before overwriting it, or write to a
-  versioned output directory when the user supplied one.
+- If the report directory already exists, ask before overwriting it. For default
+  timestamp collisions, bump the timestamp by a minute or append `-1`, `-2`,
+  etc.; for explicit `out=` collisions, ask the user how to proceed.
 
 ## Invocation examples
 
 ```text
-Use proofread on papers/my-draft.tex mode=adversarial out=proofreader-report-v1
+Use proofread on papers/my-draft.tex mode=adversarial
 Use proofread on papers/my-paper.pdf mode=rigorous
 Run a Proofreader pass on this prepared paper context.
 ```

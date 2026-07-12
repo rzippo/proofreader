@@ -1,11 +1,11 @@
 ---
-description: End-to-end Proofreader pass on a paper. Evaluates, audits flagged proofs (one per result), hunts counterexamples in fresh subagents, stress-tests findings via fresh defender + arbiter subagents, and writes the results into a structured report directory.
+description: End-to-end Proofreader pass on a paper. Evaluates, audits flagged proofs (one per result), hunts counterexamples in fresh subagents, stress-tests findings via fresh defender + arbiter subagents, and writes the results into a structured report directory. Default report directory is a fresh `YYYY-MM-DD-HH-MM` subfolder of `proofreader-reports/`.
 argument-hint: <paper.pdf> [mode=rigorous|adversarial] [format=markdown|latex] [out=<dir>]
 ---
 
 # /proofread
 
-Run the full Proofreader pipeline on a single paper. User argument: `$ARGUMENTS` (typically a path to a PDF or a paper title). Parse out optional `mode=adversarial` (default `rigorous`), `format=latex` (default `markdown` for writeup-finding outputs), and `out=<dir>` (default `proofreader-report/` in the user's working directory).
+Run the full Proofreader pipeline on a single paper. User argument: `$ARGUMENTS` (typically a path to a PDF or a paper title). Parse out optional `mode=adversarial` (default `rigorous`), `format=latex` (default `markdown` for writeup-finding outputs), and `out=<dir>` (default: a fresh `YYYY-MM-DD-HH-MM` subfolder of `proofreader-reports/` in the user's working directory -- e.g. `proofreader-reports/2026-07-12-14-32/`). The `proofreader-reports/` parent collects every run; each run gets its own timestamped subfolder so successive audits don't clobber each other. The user may override the whole path with `out=<path>` (when `<path>` has no parent directory component, it still resolves under the working directory).
 
 ## Pipeline structure
 
@@ -19,12 +19,16 @@ Run the full Proofreader pipeline on a single paper. User argument: `$ARGUMENTS`
 
 ## Report directory
 
-`/proofread` writes all stage outputs into a single directory in the user's working directory. Default: `proofreader-report/`. The user may override with `out=<path>`. If the directory already exists, ask the user before overwriting — typical resolutions are to rename the old one (`proofreader-report-v1/`) or pass an explicit `out=` flag.
+`/proofread` writes all stage outputs into a single report directory. The default lives under a `proofreader-reports/` collection folder in the user's working directory: each run creates a fresh subfolder named with the current local time in `YYYY-MM-DD-HH-MM` form, so successive runs accumulate instead of overwriting.
 
-Layout:
+Example default path: `proofreader-reports/2026-07-12-14-32/`
+
+The user may override the entire path with `out=<path>`. If the directory already exists (most common when two runs land in the same minute, or when an explicit `out=` collides with an existing folder), ask the user before overwriting -- typical resolutions are to bump the timestamp by a minute (or append `-1`, `-2`, ... to the subfolder name) or pass a more explicit `out=` flag.
+
+Layout (default root shown as an example timestamp):
 
 ```
-proofreader-report/
+proofreader-reports/2026-07-12-14-32/
 ├── report.md                       # top-level summary (final assembly)
 ├── paper-context.md                # prepare-paper-context output, if invoked
 ├── evaluation.md                   # Stage 1: evaluate-paper output
@@ -36,6 +40,8 @@ proofreader-report/
 ├── arbiters/<label>.md             # Stage 4: arbiter output
 └── findings/<label>.<ext>          # Stage 5: confirmed-finding briefs (Markdown or LaTeX)
 ```
+
+In the operational steps below, `<report dir>` refers to whatever path was chosen -- the default `proofreader-reports/<YYYY-MM-DD-HH-MM>/` or the value of an explicit `out=` flag.
 
 `<label>` slugs must be filesystem-safe — convert paper-result labels (`Theorem 3`, `Lemma 4.2`) to lowercase-hyphenated form (`theorem-3`, `lemma-4-2`).
 
@@ -58,9 +64,9 @@ Do not fabricate specific token-count or wall-time estimates. If the user asks f
 
 ### Stage 1: evaluate-paper
 
-Create the report directory (default `proofreader-report/`, or the path passed via `out=`). If `prepare-paper-context` was run beforehand, save a copy of its output to `proofreader-report/paper-context.md`.
+Create the report directory (default `proofreader-reports/<YYYY-MM-DD-HH-MM>/`, or the path passed via `out=`). If `prepare-paper-context` was run beforehand, save a copy of its output to `<report dir>/paper-context.md`.
 
-Invoke the `evaluate-paper` skill on `$ARGUMENTS`. This is an inline call — the result lives in the main conversation context. After the skill returns, write the full output to `proofreader-report/evaluation.md`.
+Invoke the `evaluate-paper` skill on `$ARGUMENTS`. This is an inline call — the result lives in the main conversation context. After the skill returns, write the full output to `<report dir>/evaluation.md`.
 
 From the output, identify *flagged* results — those with `verdict ∈ {uncertain, likely_flawed, flawed}`. This matches the precursor pipeline's escalation threshold. In `adversarial` mode, also escalate `likely_correct` to catch issues the rigorous threshold would miss.
 
@@ -78,7 +84,7 @@ Inputs for each audit:
 
 Audits stay in the main conversation. They're cheap to display and the user benefits from following along.
 
-After each audit returns, write the full audit Markdown to `proofreader-report/audits/<label>.md`. The persisted per-result file is what `/diff-proofread` will reuse on a subsequent revision pass when the proof text is unchanged.
+After each audit returns, write the full audit Markdown to `<report dir>/audits/<label>.md`. The persisted per-result file is what `/diff-proofread` will reuse on a subsequent revision pass when the proof text is unchanged.
 
 Announce progress: *"Stage 2: auditing Theorem 3 (1/K)…"* as you go.
 
@@ -92,11 +98,11 @@ After all audits, identify:
 
 For each CX candidate, dispatch the `find-counterexample` agent via the Agent tool. **Each is a separate subagent invocation** — independent investigations, independent contexts.
 
-Pass `output_dir: proofreader-report/counterexamples/` in the dispatcher prompt so the subagent's verification scripts are written there (rather than the working directory). The script convention becomes `proofreader-report/counterexamples/<label>-<attack-surface>.py`.
+Pass `output_dir: <report dir>/counterexamples/` in the dispatcher prompt so the subagent's verification scripts are written there (rather than the working directory). The script convention becomes `<report dir>/counterexamples/<label>-<attack-surface>.py`.
 
 If multiple CX candidates exist and they're truly independent, dispatch them in parallel (one Agent tool call per candidate in the same message). If there's only one, dispatch it alone.
 
-Each subagent returns a Markdown counterexample report. Write the returned Markdown to `proofreader-report/counterexamples/<label>.md` and keep a copy in the conversation context for downstream stages.
+Each subagent returns a Markdown counterexample report. Write the returned Markdown to `<report dir>/counterexamples/<label>.md` and keep a copy in the conversation context for downstream stages.
 
 Announce: *"Stage 3: dispatched N counterexample subagents…"* and report each result as it returns.
 
@@ -115,8 +121,8 @@ This feedback loop targets one of the largest false-positive sources in the orig
 
 For **every** flagged result (`uncertain` / `likely_flawed` / `flawed`) — whether it has a constructed counterexample, a counterexample hunt that returned `no_counterexample`, or no falsifiable issue at all:
 
-1. Dispatch the `defend-finding` subagent with: full paper text, audit, counterexample (if any), mode. When the defense Markdown returns, write it to `proofreader-report/defenses/<label>.md`.
-2. **After** the defender returns, dispatch the `arbitrate-finding` subagent with: full paper text, audit, defense, counterexample (if any), mode. When the arbiter Markdown returns, write it to `proofreader-report/arbiters/<label>.md`.
+1. Dispatch the `defend-finding` subagent with: full paper text, audit, counterexample (if any), mode. When the defense Markdown returns, write it to `<report dir>/defenses/<label>.md`.
+2. **After** the defender returns, dispatch the `arbitrate-finding` subagent with: full paper text, audit, defense, counterexample (if any), mode. When the arbiter Markdown returns, write it to `<report dir>/arbiters/<label>.md`.
 
 The arbiter must be a separate Agent call — do NOT pass the defender's intermediate context, only its final Markdown output.
 
@@ -128,11 +134,11 @@ Announce: *"Stage 4: stress-testing N findings…"* and report each verdict.
 
 For each result the arbiter verdicted as `true_positive` or `likely_true_positive`, invoke the `writeup-finding` skill inline. Use the format specified in the user's argument (default Markdown for the orchestrator).
 
-Save each writeup to `proofreader-report/findings/<label>.<ext>`.
+Save each writeup to `<report dir>/findings/<label>.<ext>`.
 
 ### Final assembly
 
-Produce `proofreader-report/report.md` — the top-level summary that links to every other artifact in the directory:
+Produce `<report dir>/report.md` — the top-level summary that links to every other artifact in the directory:
 
 ```markdown
 # Proofreader Report: <paper title>

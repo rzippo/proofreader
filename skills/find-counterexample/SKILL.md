@@ -28,6 +28,6 @@ Before acting, read that agent file completely and follow its process.
 
 ```text
 Use find-counterexample on Theorem 3 with this statement and proof.
-Try to break Lemma 4; write verification scripts under proofreader-report/counterexamples.
+Try to break Lemma 4; write verification scripts under proofreader-reports/2026-07-12-14-32/counterexamples.
 Run a counterexample hunt for this audit finding in adversarial mode.
 ```
