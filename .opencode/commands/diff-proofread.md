@@ -21,7 +21,7 @@ Re-running `/proofread` from scratch on each revision wastes context, and worse,
 The command takes two paper paths. For each:
 - A PDF, or
 - A `.tex` file (or multi-file project root), or
-- A path to an existing Proofreader report directory (with the layout `/proofread` produces: `report.md`, `evaluation.md`, `audits/<label>.md`, etc. — typically named `proofreader-report-v1/`).
+- A path to an existing Proofreader report directory (with the layout `/proofread` produces: `report.md`, `evaluation.md`, `audits/<label>.md`, etc. — typically a timestamped subfolder of `proofreader-reports/` such as `proofreader-reports/2026-07-12-14-32/`, or any explicit `out=` path you used).
 
 If a Proofreader report directory is supplied, reuse the stored audits and verdicts directly. If a paper is supplied, run `/proofread` to produce a fresh report directory first.
 
@@ -29,7 +29,7 @@ If a Proofreader report directory is supplied, reuse the stored audits and verdi
 
 ### 1. Establish both reports
 
-If either input is a raw paper (not a report directory), invoke `/proofread` on it with `out=proofreader-report-old/` or `out=proofreader-report-new/` as appropriate. Use the same `mode` and `domain` for both sides — otherwise the diff is comparing apples to oranges.
+If either input is a raw paper (not a report directory), invoke `/proofread` on it. If you want explicit names for the two sides, pass `out=proofreader-reports/old/` and `out=proofreader-reports/new/`; otherwise let each `/proofread` run pick its own default timestamped subfolder (e.g. `proofreader-reports/2026-07-12-14-32/` and `proofreader-reports/2026-07-12-15-04/`), then pass those paths back to `/diff-proofread`. Use the same `mode` and `domain` for both sides — otherwise the diff is comparing apples to oranges.
 
 Each report directory must contain at minimum `evaluation.md` and `audits/<label>.md` per audited result; this command compares those.
 
@@ -129,7 +129,7 @@ The persisted layout `/proofread` produces — one Markdown file per result in `
 
 1. For each result in v2, extract its verbatim proof text from the v2 `evaluation.md`.
 2. Compare against the same result's proof text in the v1 `evaluation.md`.
-3. If byte-for-byte identical, copy `proofreader-report-v1/audits/<label>.md` forward as the v2 audit; do not re-invoke `audit-proof`.
+3. If byte-for-byte identical, copy the v1 audit (`<v1 report dir>/audits/<label>.md`) forward as the v2 audit; do not re-invoke `audit-proof`.
 4. If the proof text changed, re-audit normally.
 
 This is most useful when v2 is a small revision of v1 — typical between rounds of self-review.
